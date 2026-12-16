@@ -1,5 +1,19 @@
 # Currently Running Analyses
 
+**Updated**: 2026-12-16 evening — **Fmask A/B pilot running overnight** (details in
+[SESSION_NOTES_20261216.md](SESSION_NOTES_20261216.md)).
+Two detached (`nohup`) runners, NOT in `conus-hls-drought-monitor`:
+`/tmp/pilot/run_variant.sh stored` (PID 2589504) and `... corrected` (PID 2589505). Each runs
+01 → 01b → 02 → 03 → 04 on 15 MGRS tiles (15T{U,V,W}{J..N}, ~11 k pixels, 2013–2025) in an isolated
+`/data` root (`/tmp/pilot/<variant>`); `corrected` uses `01 --fmask-bit-mask`. Started 11:58 CST;
+at session end both on 2023 of step 01. Logs: `/tmp/pilot/<variant>/logs/pilot.log`; markers
+`DONE`/`FAILED` in `/tmp/pilot/<variant>/`. Watch `/tmp` disk (219 GB free; 03 posteriors may use
+~40 GB/variant). Purpose: does re-masking change final anomalies enough to rerun the full chain?
+Context: the 2026-02-17+ per-granule NDVI used a leaky Fmask rule (84% of files).
+
+---
+*Previous update:*
+
 **Updated**: 2026-07-17 ~07:25 — **05 refresh, full-polish rerun**.
 Sequential chain running in `conus-hls-drought-monitor` (`/data` =
 `/mnt/malexander/datasets/ndvi_monitor`), launched via

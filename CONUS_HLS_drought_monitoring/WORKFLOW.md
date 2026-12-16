@@ -24,7 +24,9 @@ Operational monthly monitor (top-level entry points)
   monthly_update.sh                      - Shell wrapper for cron
 
 Analysis pipeline (run sequentially)
-  01_aggregate_to_4km_parallel.R         - Aggregate 30m HLS → 4km per-year timeseries (--workers, --tiles)
+  01_aggregate_to_4km_parallel.R         - Aggregate 30m HLS → 4km per-year timeseries (--workers, --tiles,
+                                           --fmask-bit-mask [opt-in: apply documented Fmask bit rule from
+                                           bulk_downloads_raw Fmask files; see SESSION_NOTES_20261216.md])
   01b_combine_year_files.R               - Combine per-year RDS files → conus_4km_ndvi_timeseries.rds
   02_doy_looped_norms.R                  - Fit baseline spatial GAMs by DOY (2013-2025 pooled, ±7 day window)
   03_doy_looped_year_predictions.R       - Fit year-specific spatial GAMs by DOY

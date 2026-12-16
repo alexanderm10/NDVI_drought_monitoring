@@ -51,6 +51,13 @@ quality_mask <- (
 )
 ```
 
+> **Known discrepancy (found 2026-12-16):** the per-granule NDVI tifs written by
+> `bulk_downloads/scripts/process_bulk_ndvi_docker.R` after ~2026-02-17 (about 84% of files) were
+> masked with `fmask %in% c(1, 2, 3, 255)` (exact values), not this bit rule, so most
+> cloud/shadow/snow pixels were kept. Older files (made from `raw_hls_data`) follow the bit rule.
+> Script 01 has an opt-in `--fmask-bit-mask` that applies the rule above at 4 km aggregation. See
+> `SESSION_NOTES_20261216.md`.
+
 See **METHODOLOGY.md** Section 1.2 for full cloud cover filtering rationale and validation results.
 
 ---
