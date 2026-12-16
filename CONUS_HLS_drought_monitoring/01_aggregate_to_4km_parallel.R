@@ -59,12 +59,18 @@ requested_years <- 2013:2025
 n_workers <- 8
 tile_filter_file <- NULL
 chunk_size <- 2500  # Per-worker scenes per dispatch round; workers recycle between rounds
+fmask_bit_mask <- FALSE  # --fmask-bit-mask: apply documented Fmask bit rule at aggregation (default OFF = legacy)
+fmask_root <- NULL       # --fmask-root=DIR: bulk_downloads_raw root holding the Fmask files
 
 # Parse arguments
 numeric_args <- c()
 for (arg in args) {
   if (grepl("^--workers=", arg)) {
     n_workers <- as.integer(sub("^--workers=", "", arg))
+  } else if (arg == "--fmask-bit-mask") {
+    fmask_bit_mask <- TRUE
+  } else if (grepl("^--fmask-root=", arg)) {
+    fmask_root <- sub("^--fmask-root=", "", arg)
   } else if (grepl("^--tiles=", arg)) {
     tile_filter_file <- sub("^--tiles=", "", arg)
   } else if (grepl("^--chunk-size=", arg)) {
@@ -107,6 +113,9 @@ config <- list(
   target_resolution = 4000,
   aggregation_method = "median",
   min_pixels_per_cell = 5,
+  fmask_bit_mask = fmask_bit_mask,
+  fmask_root = if (!is.null(fmask_root)) fmask_root else
+    file.path(dirname(hls_paths$processed_ndvi), "bulk_downloads_raw"),
   n_workers = n_workers,
   batch_size = 100,    # Write to disk every N scenes per worker
   chunk_size = chunk_size,  # Per-worker scenes per parallel round; recycle between rounds
@@ -184,6 +193,16 @@ parse_hls_filename <- function(filepath) {
   ))
 }
 
+# Path of the raw Fmask for a per-granule NDVI tif, in the bulk_downloads_raw layout:
+#   <root>/<L30|S30>/<year>/<zone>/<band>/<sq1>/<sq2>/<granule>/<granule>.Fmask.tif
+hls_fmask_path <- function(ndvi_path, root) {
+  gran <- sub("_NDVI\\.tif$", "", basename(ndvi_path))
+  p <- strsplit(gran, "\\.")[[1]]            # HLS, L30|S30, Txxxxx, YYYYDDDThhmmss, v2, 0
+  t <- sub("^T", "", p[3])
+  file.path(root, p[2], substr(p[4], 1, 4), substr(t, 1, 2), substr(t, 3, 3),
+            substr(t, 4, 4), substr(t, 5, 5), gran, paste0(gran, ".Fmask.tif"))
+}
+
 create_4km_grid <- function(resolution = 4000, bbox_latlon = c(-104.5, 37.0, -82.0, 47.5)) {
   target_crs <- "EPSG:5070"
 
@@ -206,7 +225,8 @@ create_4km_grid <- function(resolution = 4000, bbox_latlon = c(-104.5, 37.0, -82
   return(grid_4km)
 }
 
-aggregate_scene_to_4km <- function(ndvi_path, grid_4km, method = "median", min_pixels = 5) {
+aggregate_scene_to_4km <- function(ndvi_path, grid_4km, method = "median", min_pixels = 5,
+                                   fmask_path = NULL) {
   ndvi_30m <- rast(ndvi_path)
 
   if (!same.crs(ndvi_30m, grid_4km)) {
@@ -219,6 +239,18 @@ aggregate_scene_to_4km <- function(ndvi_path, grid_4km, method = "median", min_p
 
   pixel_ids <- values(grid_30m, mat = FALSE)
   ndvi_vals <- values(ndvi_30m, mat = FALSE)
+
+  # Optional Fmask bit-flag mask (see GAM_METHODOLOGY.md): drop pixels with cloud (bit 1),
+  # adjacent-to-cloud (2), cloud shadow (3), snow/ice (4), water (5), or fill (255).
+  # The per-granule NDVI tifs written by process_bulk_ndvi_docker.R after 2026-02-17 only
+  # masked Fmask values %in% c(1,2,3,255), which misses most cloud/shadow/snow pixels.
+  # Self-contained (base R only): this function is shipped into a callr subprocess.
+  if (!is.null(fmask_path)) {
+    fm <- values(rast(fmask_path), mat = FALSE)
+    fm[is.na(fm)] <- 255L   # terra reads the declared Fmask nodata (255 = fill) as NA
+    ndvi_vals[bitwAnd(as.integer(fm), 62L) != 0L | fm == 255L] <- NA
+    rm(fm)
+  }
 
   # Clamp to physically valid NDVI range [-1, 1]. Values outside this range
   # are artifacts from unmasked HLS fill values or sensor edge effects
@@ -361,9 +393,18 @@ process_file_chunk_disk <- function(file_chunk, worker_id, config, temp_dir) {
     # Aggregate scene in isolated subprocess. A SIGSEGV inside terra (corrupt
     # scene → C-level memory corruption) kills the subprocess, not the parent.
     # On crash: log the file, kill the dead session, respawn, continue.
+    fm_path <- NULL
+    if (isTRUE(config$fmask_bit_mask)) {
+      fm_path <- hls_fmask_path(ndvi_path, config$fmask_root)
+      if (!file.exists(fm_path)) {   # e.g. old-tree-only granules (already bit-masked); log, use NDVI as-is
+        cat(ndvi_path, "\n", file = file.path(temp_dir, sprintf("worker_%02d_fmask_missing.txt", worker_id)),
+            append = TRUE)
+        fm_path <- NULL
+      }
+    }
     agg_result <- tryCatch({
-      rs$run(function(p, method, min_pix) agg_fn(p, grid_4km, method, min_pix),
-             args = list(ndvi_path, config$aggregation_method, config$min_pixels_per_cell))
+      rs$run(function(p, method, min_pix, fm) agg_fn(p, grid_4km, method, min_pix, fm),
+             args = list(ndvi_path, config$aggregation_method, config$min_pixels_per_cell, fm_path))
     }, error = function(e) {
       cat(ndvi_path, "\t", conditionMessage(e), "\n",
           file = corrupt_log, append = TRUE)
