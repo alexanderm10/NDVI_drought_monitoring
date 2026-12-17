@@ -1,5 +1,27 @@
 # Currently Running Analyses
 
+**Updated**: 2026-12-17 ~14:45 CST — **Full corrected-mask rerun (01 → 04) in flight.**
+Details: [SESSION_NOTES_20261217.md](SESSION_NOTES_20261217.md). Pilot is finished (both variants
+DONE); decision was to rerun everything with `01 --fmask-bit-mask`.
+
+- **Runner**: `run_fmask_rerun.sh` (nohup, host PID 692206), NOT in `conus-hls-drought-monitor`
+  (that container is Exited); each stage is a `docker run --rm` with the pilot image.
+- **Output root**: `/mnt/malexander/datasets/ndvi_monitor_fmask/` (mounted as `/data`). Old
+  `ndvi_monitor/gam_models/` untouched.
+- **Chain**: 01 (16 workers, 308 tiles) → 01b → 02 → 03 → 04 (6 workers). Stops after 04.
+- **Started** 2026-12-17 10:00 CST. Stage 01: 2013–2015 done by 14:43; ~152 files/min;
+  rough ETA for 01 Dec 19–20 (estimate), then 01b–04.
+- **Logs**: `<root>/logs/rerun.log` (stage transitions), `<root>/logs/s01.log`…`s04.log`
+  (container clock is UTC; subtract 6 h). Markers: `<root>/FAILED`, `<root>/DONE`,
+  `<root>/logs/sNN.done`. Re-running the script skips stages with a `.done` marker.
+- **Monitor**: `tail -f /mnt/malexander/datasets/ndvi_monitor_fmask/logs/rerun.log`;
+  `pgrep -af run_fmask_rerun.sh`.
+- **After it finishes**: audit (13 `ndvi_4km_*.rds`, DOY counts, 129,310 pixels), total
+  `worker_*_fmask_missing.txt` by year, then decide on 06/06b/06c + Phase 6 on the new root.
+
+---
+*Previous update:*
+
 **Updated**: 2026-12-16 evening — **Fmask A/B pilot running overnight** (details in
 [SESSION_NOTES_20261216.md](SESSION_NOTES_20261216.md)).
 Two detached (`nohup`) runners, NOT in `conus-hls-drought-monitor`:
