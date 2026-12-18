@@ -8,7 +8,7 @@ set -u
 N=/mnt/malexander/datasets/ndvi_monitor_fmask; REAL=/mnt/malexander/datasets/ndvi_monitor
 SCRIPTS=$(cd "$(dirname "$0")" && pwd); IMG=conus_hls_drought_monitoring-drought-monitor-r:latest
 TILES=bulk_downloads/midwest_tiles_overlapping.txt
-d() { docker run --rm --user "$(id -u):$(id -g)" --entrypoint Rscript \
+d() { docker run --name "$CNAME" --user "$(id -u):$(id -g)" --entrypoint Rscript \
   -v $N:/data -v $REAL/bulk_downloads_raw:/data/bulk_downloads_raw:ro \
   -v $REAL/processed_ndvi/daily:/data/processed_ndvi/daily:ro \
   -v $REAL/processed_ndvi/land_cover:/data/processed_ndvi/land_cover:ro \
@@ -22,7 +22,11 @@ check_s01() { n=$(ls $N/gam_models/aggregated_years/ndvi_4km_*.rds 2>/dev/null |
 step() { name=$1; shift
   [ -f $N/logs/$name.done ] && { echo "=== $(date '+%F %T') SKIP $name (done)" >> $log; return 0; }
   echo "=== $(date '+%F %T') START $name: $*" >> $log
+  CNAME=fmask_${name}_$(date +%Y%m%d_%H%M%S)
   "$@" >> $N/logs/$name.log 2>&1; rc=$?
+  # Container kept (no --rm) so exit cause survives: record state, remove only on clean exit.
+  echo "    container $CNAME: $(docker inspect -f 'exit={{.State.ExitCode}} oom={{.State.OOMKilled}} err={{.State.Error}} finished={{.State.FinishedAt}}' $CNAME 2>&1)" >> $log
+  [ $rc -eq 0 ] && docker rm $CNAME >/dev/null 2>&1
   echo "=== $(date '+%F %T') END rc=$rc $name" >> $log
   [ $rc -eq 0 ] && { [ "$name" != s01 ] || check_s01; } || rc=1
   [ $rc -eq 0 ] || { echo "FAILED $name" > $N/FAILED; exit 1; }
