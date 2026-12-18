@@ -1,16 +1,15 @@
 # Currently Running Analyses
 
-**Updated**: 2026-12-17 ~14:45 CST — **Full corrected-mask rerun (01 → 04) in flight.**
-Details: [SESSION_NOTES_20261217.md](SESSION_NOTES_20261217.md). Pilot is finished (both variants
-DONE); decision was to rerun everything with `01 --fmask-bit-mask`.
+**Updated**: 2026-12-18 ~15:30 CST — **Full corrected-mask rerun (01 → 04) in flight, relaunched after an overnight death.**
+Details: [SESSION_NOTES_20261217.md](SESSION_NOTES_20261217.md), [SESSION_NOTES_20261218.md](SESSION_NOTES_20261218.md).
 
-- **Runner**: `run_fmask_rerun.sh` (nohup, host PID 692206), NOT in `conus-hls-drought-monitor`
-  (that container is Exited); each stage is a `docker run --rm` with the pilot image.
-- **Output root**: `/mnt/malexander/datasets/ndvi_monitor_fmask/` (mounted as `/data`). Old
-  `ndvi_monitor/gam_models/` untouched.
+- **Runner**: `run_fmask_rerun.sh` (`setsid nohup`, host PID 3140900, relaunched 2026-12-18 08:39 CST).
+  First runner (PID 692206) died ~00:00 Dec 18 mid-2018, cause unconfirmed (suspect midnight CIFS
+  backup window or session teardown). Stages are `docker run` (no `--rm` now); container
+  `fmask_s01_20261218_083925`; exit state is logged to `rerun.log`.
+- **Progress (Dec 18 ~15:30)**: 2013–2018 done (6/13), 2019 in round 1/2. Remaining 2019–2025.
 - **Chain**: 01 (16 workers, 308 tiles) → 01b → 02 → 03 → 04 (6 workers). Stops after 04.
-- **Started** 2026-12-17 10:00 CST. Stage 01: 2013–2015 done by 14:43; ~152 files/min;
-  rough ETA for 01 Dec 19–20 (estimate), then 01b–04.
+- **Started** 2026-12-17 10:00 CST (original). Rough ETA for 01: ~Dec 20 (estimate), then 01b–04.
 - **Logs**: `<root>/logs/rerun.log` (stage transitions), `<root>/logs/s01.log`…`s04.log`
   (container clock is UTC; subtract 6 h). Markers: `<root>/FAILED`, `<root>/DONE`,
   `<root>/logs/sNN.done`. Re-running the script skips stages with a `.done` marker.
